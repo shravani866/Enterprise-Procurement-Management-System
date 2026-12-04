@@ -10,6 +10,6 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long>, JpaSp
 
     List<AuditLog> findByEntityTypeAndEntityIdOrderByCreatedAtDesc(String entityType, Long entityId);
 
-    @Query("select distinct a.entityType from AuditLog a order by a.entityType")
+    @Query("select distinct a.entityType from AuditLog a order by a.entityType asc")
     List<String> findDistinctEntityTypes();
 }
