@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Audit Logs')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell('Security & Compliance Audit Logs', ~{::section})}">
+    <section>
+        <!-- Filter Bar -->
+        <div class="card shadow-sm mb-3">
+            <div class="card-body py-3">
+                <form th:action="@{/ui/audit-logs}" method="get" class="row g-2 align-items-end">
+                    <div class="col-md-2">
+                        <label class="form-label small text-muted mb-1">Entity Type</label>
+                        <select name="entityType" class="form-select form-select-sm">
+                            <option value="">All Entities</option>
+                            <option th:each="et : ${entityTypes}" th:value="${et}" th:text="${et}"
+                                    th:selected="${et == selectedEntityType}">ENTITY</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small text-muted mb-1">Action</label>
+                        <select name="action" class="form-select form-select-sm">
+                            <option value="">All Actions</option>
+                            <option th:each="act : ${actions}" th:value="${act}" th:text="${act}"
+                                    th:selected="${act == selectedAction}">ACTION</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small text-muted mb-1">Actor Username</label>
+                        <input type="text" name="actorUsername" class="form-control form-control-sm"
+                               placeholder="e.g. proc.manager" th:value="${actorUsername}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small text-muted mb-1">Start Date</label>
+                        <input type="date" name="startDate" class="form-control form-control-sm"
+                               th:value="${startDate}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small text-muted mb-1">End Date</label>
+                        <input type="date" name="endDate" class="form-control form-control-sm"
+                               th:value="${endDate}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small text-muted mb-1">Search</label>
+                        <input type="text" name="q" class="form-control form-control-sm"
+                               placeholder="Details or IP" th:value="${searchQuery}">
+                    </div>
+                    <div class="col-12 d-flex justify-content-between align-items-center mt-2">
+                        <span class="small text-muted">
+                            Showing <strong th:text="${#lists.size(auditLogs)}">0</strong>
+                            of <strong th:text="${auditPage.totalElements}">0</strong> total events
+                        </span>
+                        <div class="d-flex gap-2">
+                            <a th:href="@{/ui/audit-logs}" class="btn btn-sm btn-outline-secondary">Reset</a>
+                            <button type="submit" class="btn btn-sm btn-primary">
+                                <i class="bi bi-funnel me-1"></i>Apply Filters
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Audit Log Table -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold"><i class="bi bi-shield-check me-2"></i>Immutable Audit Trail</span>
+                <span class="badge bg-secondary-subtle text-dark border"
+                      th:text="${'Page ' + (auditPage.page + 1) + ' of ' + (auditPage.totalPages == 0 ? 1 : auditPage.totalPages)}">
+                    Page 1 of 1
+                </span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover table-sm align-middle mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>Timestamp (UTC)</th>
+                            <th>Actor</th>
+                            <th>IP Address</th>
+                            <th>Action</th>
+                            <th>Entity</th>
+                            <th>Details</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(auditLogs)}">
+                            <td colspan="6" class="text-center text-muted py-4">
+                                No audit log entries match the selected filters.
+                            </td>
+                        </tr>
+                        <tr th:each="entry : ${auditLogs}">
+                            <td class="text-nowrap small text-muted"
+                                th:text="${#temporals.format(entry.createdAt, 'yyyy-MM-dd HH:mm:ss')}">2026-12-04 12:00:00</td>
+                            <td class="fw-medium" th:text="${entry.actorUsername}">admin</td>
+                            <td>
+                                <code class="small" th:text="${entry.ipAddress != null ? entry.ipAddress : '—'}">127.0.0.1</code>
+                            </td>
+                            <td>
+                                <span class="badge bg-info-subtle text-dark border" th:text="${entry.action}">CREATE</span>
+                            </td>
+                            <td class="text-nowrap small">
+                                <span class="fw-semibold" th:text="${entry.entityType}">USER</span>
+                                <span th:if="${entry.entityId != null}" class="text-muted" th:text="${' #' + entry.entityId}"> #1</span>
+                            </td>
+                            <td class="small" th:text="${entry.details}">Details</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div th:if="${auditPage.totalPages > 1}" class="card-footer bg-white d-flex justify-content-between align-items-center">
+                <a class="btn btn-sm btn-outline-secondary"
+                   th:classappend="${auditPage.page <= 0} ? 'disabled'"
+                   th:href="@{/ui/audit-logs(entityType=${selectedEntityType}, action=${selectedAction}, actorUsername=${actorUsername}, startDate=${startDate}, endDate=${endDate}, q=${searchQuery}, page=${auditPage.page - 1}, size=${auditPage.size})}">
+                    Previous
+                </a>
+                <span class="small text-muted"
+                      th:text="${'Page ' + (auditPage.page + 1) + ' / ' + auditPage.totalPages}">Page 1 / 1</span>
+                <a class="btn btn-sm btn-outline-secondary"
+                   th:classappend="${auditPage.page + 1 >= auditPage.totalPages} ? 'disabled'"
+                   th:href="@{/ui/audit-logs(entityType=${selectedEntityType}, action=${selectedAction}, actorUsername=${actorUsername}, startDate=${startDate}, endDate=${endDate}, q=${searchQuery}, page=${auditPage.page + 1}, size=${auditPage.size})}">
+                    Next
+                </a>
+            </div>
+        </div>
+    </section>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

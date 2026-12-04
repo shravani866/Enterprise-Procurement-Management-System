@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Register Supplier')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell('Register New Supplier', ~{::section})}">
+    <section>
+        <div class="mb-3">
+            <a th:href="@{/ui/suppliers}" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to Suppliers
+            </a>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <span class="fw-semibold">Supplier Onboarding Form</span>
+            </div>
+            <div class="card-body">
+                <div id="formAlert" class="alert d-none" role="alert"></div>
+
+                <form id="registerSupplierForm" class="needs-validation" novalidate>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label for="supplierCode" class="form-label">Supplier Code <span class="text-danger">*</span></label>
+                            <input id="supplierCode" name="supplierCode" type="text" class="form-control"
+                                   placeholder="SUP-2001" required pattern="^[A-Z0-9-]{3,40}$">
+                            <div class="form-text">3-40 uppercase alphanumeric or hyphen characters.</div>
+                            <div class="invalid-feedback" data-field-error="supplierCode">
+                                Enter a valid uppercase supplier code (e.g. SUP-2001).
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="name" class="form-label">Legal Name <span class="text-danger">*</span></label>
+                            <input id="name" name="name" type="text" class="form-control" maxlength="180" required>
+                            <div class="invalid-feedback" data-field-error="name">Supplier name is required.</div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="taxId" class="form-label">GSTIN / Tax ID <span class="text-danger">*</span></label>
+                            <input id="taxId" name="taxId" type="text" class="form-control"
+                                   placeholder="29ABCDE1234F1Z5 or TAX-IN-123456" required>
+                            <div class="form-text">15-char GSTIN or TAX-CC-XXXXXX format.</div>
+                            <div class="invalid-feedback" data-field-error="taxId">Valid GSTIN or TAX-CC-XXXXXX required.</div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="contactName" class="form-label">Contact Person <span class="text-danger">*</span></label>
+                            <input id="contactName" name="contactName" type="text" class="form-control" maxlength="120" required>
+                            <div class="invalid-feedback" data-field-error="contactName">Contact name is required.</div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="contactEmail" class="form-label">Contact Email <span class="text-danger">*</span></label>
+                            <input id="contactEmail" name="contactEmail" type="email" class="form-control" maxlength="150" required>
+                            <div class="invalid-feedback" data-field-error="contactEmail">Valid email is required.</div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="contactPhone" class="form-label">Contact Phone</label>
+                            <input id="contactPhone" name="contactPhone" type="text" class="form-control" maxlength="40">
+                            <div class="invalid-feedback" data-field-error="contactPhone"></div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="country" class="form-label">Country <span class="text-danger">*</span></label>
+                            <input id="country" name="country" type="text" class="form-control" maxlength="80" value="India" required>
+                            <div class="invalid-feedback" data-field-error="country">Country is required.</div>
+                        </div>
+
+                        <div class="col-md-8">
+                            <label for="address" class="form-label">Registered Address</label>
+                            <input id="address" name="address" type="text" class="form-control" maxlength="500">
+                            <div class="invalid-feedback" data-field-error="address"></div>
+                        </div>
+
+                        <div class="col-12">
+                            <label for="complianceDocsSummary" class="form-label">Compliance Documents Summary</label>
+                            <textarea id="complianceDocsSummary" name="complianceDocsSummary" class="form-control" rows="2"
+                                      placeholder="e.g. GST Certificate, ISO-27001, PAN Card"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 d-flex gap-2">
+                        <button id="submitBtn" type="submit" class="btn btn-primary">
+                            <span id="submitSpinner" class="spinner-border spinner-border-sm d-none me-1" role="status"></span>
+                            Register Supplier
+                        </button>
+                        <a th:href="@{/ui/suppliers}" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                const form = document.getElementById('registerSupplierForm');
+                const alertBox = document.getElementById('formAlert');
+                const submitBtn = document.getElementById('submitBtn');
+                const spinner = document.getElementById('submitSpinner');
+
+                function clearFieldErrors() {
+                    form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+                    alertBox.className = 'alert d-none';
+                    alertBox.textContent = '';
+                }
+
+                form.addEventListener('submit', async (event) => {
+                    event.preventDefault();
+                    clearFieldErrors();
+
+                    const codeInput = document.getElementById('supplierCode');
+                    const taxInput = document.getElementById('taxId');
+                    codeInput.value = codeInput.value.trim().toUpperCase();
+                    taxInput.value = taxInput.value.trim().toUpperCase();
+
+                    if (!form.checkValidity()) {
+                        form.classList.add('was-validated');
+                        return;
+                    }
+
+                    const payload = {
+                        supplierCode: codeInput.value,
+                        name: document.getElementById('name').value.trim(),
+                        taxId: taxInput.value,
+                        contactName: document.getElementById('contactName').value.trim(),
+                        contactEmail: document.getElementById('contactEmail').value.trim(),
+                        contactPhone: document.getElementById('contactPhone').value.trim() || null,
+                        address: document.getElementById('address').value.trim() || null,
+                        country: document.getElementById('country').value.trim(),
+                        complianceDocsSummary: document.getElementById('complianceDocsSummary').value.trim() || null
+                    };
+
+                    const activeUser = document.getElementById('demoUserSelect')?.value || 'supplier.mgr';
+                    submitBtn.disabled = true;
+                    spinner.classList.remove('d-none');
+
+                    try {
+                        const res = await fetch('/api/v1/suppliers', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-User': activeUser
+                            },
+                            body: JSON.stringify(payload)
+                        });
+                        const data = await res.json();
+                        if (!res.ok) {
+                            if (Array.isArray(data.fieldErrors)) {
+                                form.classList.remove('was-validated');
+                                data.fieldErrors.forEach(fe => {
+                                    const input = form.querySelector(`[name="${fe.field}"]`);
+                                    const feedback = form.querySelector(`[data-field-error="${fe.field}"]`);
+                                    if (input) input.classList.add('is-invalid');
+                                    if (feedback) feedback.textContent = fe.message;
+                                });
+                            }
+                            alertBox.className = 'alert alert-danger';
+                            alertBox.textContent = data.message || 'Unable to register supplier.';
+                            return;
+                        }
+                        window.location.href = `/ui/suppliers/${data.id}`;
+                    } catch (err) {
+                        alertBox.className = 'alert alert-danger';
+                        alertBox.textContent = 'Network error while communicating with supplier API.';
+                    } finally {
+                        submitBtn.disabled = false;
+                        spinner.classList.add('d-none');
+                    }
+                });
+            });
+        </script>
+    </section>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

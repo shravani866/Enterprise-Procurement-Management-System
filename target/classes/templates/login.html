@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sign In')}"></head>
+<body class="bg-light">
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-5 col-lg-4">
+            <div class="text-center mb-4">
+                <i class="bi bi-building-check fs-1 text-primary"></i>
+                <h1 class="h4 fw-bold mt-2 mb-1">Enterprise Procurement System</h1>
+                <p class="text-muted small mb-0">Vidzai Digital &middot; Sign in to continue</p>
+            </div>
+
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-4">
+                    <div th:if="${param.error}" class="alert alert-danger py-2 small" role="alert">
+                        Invalid username or password, or account credentials are inactive/expired.
+                    </div>
+                    <div th:if="${param.logout}" class="alert alert-success py-2 small" role="alert">
+                        You have been signed out cleanly.
+                    </div>
+
+                    <form th:action="@{/login}" method="post">
+                        <div class="mb-3">
+                            <label for="username" class="form-label small fw-semibold">Username</label>
+                            <input id="username" name="username" type="text" class="form-control"
+                                   placeholder="e.g. proc.manager" required autofocus>
+                        </div>
+                        <div class="mb-4">
+                            <label for="password" class="form-label small fw-semibold">Password</label>
+                            <input id="password" name="password" type="password" class="form-control"
+                                   placeholder="Enter password" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                            <i class="bi bi-box-arrow-in-right me-1"></i>Sign In
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div th:if="${demoCredentialsEnabled}" class="card shadow-sm border-0 mt-4">
+                <div class="card-header bg-white small fw-semibold">
+                    Development Demo Accounts (Non-Production Only)
+                </div>
+                <div class="card-body p-2">
+                    <table class="table table-sm mb-0 small">
+                        <thead>
+                        <tr>
+                            <th>Username</th>
+                            <th>Role(s)</th>
+                            <th></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="u : ${demoUsers}">
+                            <td class="fw-medium" th:text="${u.username}">user</td>
+                            <td class="text-muted" th:text="${#strings.listJoin(u.roles.![name], ', ')}">ROLE</td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none js-fill-user"
+                                        th:data-username="${u.username}">Use</button>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+    document.querySelectorAll('.js-fill-user').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.getElementById('username').value = btn.dataset.username;
+            document.getElementById('password').focus();
+        });
+    });
+</script>
+</body>
+</html>

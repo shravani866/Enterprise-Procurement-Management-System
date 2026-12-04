@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Dashboard')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell('Procurement Overview', ~{::section})}">
+    <section>
+        <!-- KPI Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card p-3 shadow-sm">
+                    <div class="text-muted small">Active Suppliers</div>
+                    <div class="kpi-value" th:text="${activeSuppliers}">0</div>
+                    <div class="small text-secondary">
+                        <span th:text="${pendingValidationSuppliers}">0</span> pending validation
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card p-3 shadow-sm">
+                    <div class="text-muted small">Total Requisitions</div>
+                    <div class="kpi-value" th:text="${totalRequisitions}">0</div>
+                    <div class="small text-secondary">
+                        <span th:text="${myRequisitionCount}">0</span> created by you
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card p-3 shadow-sm">
+                    <div class="text-muted small">Pending My Approval</div>
+                    <div class="kpi-value text-warning-emphasis" th:text="${pendingApprovalCount}">0</div>
+                    <div class="small text-secondary">
+                        <span th:text="${inFlightRequisitions}">0</span> total in-flight
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card p-3 shadow-sm">
+                    <div class="text-muted small">Approved Requisitions</div>
+                    <div class="kpi-value text-success" th:text="${approvedRequisitions}">0</div>
+                    <div class="small text-secondary">
+                        DB: <span th:text="${health.databaseProduct}">H2</span> (<span th:text="${health.status}">UP</span>)
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- Recent Requisitions -->
+            <div class="col-lg-7">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">Recent Purchase Requisitions</span>
+                        <a th:href="@{/ui/requisitions/new}" class="btn btn-sm btn-primary">New Requisition</a>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                <tr>
+                                    <th>Number</th>
+                                    <th>Title</th>
+                                    <th>Department</th>
+                                    <th class="text-end">Total</th>
+                                    <th>Status</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:if="${#lists.isEmpty(recentRequisitions)}">
+                                    <td colspan="5" class="text-center text-muted py-4">
+                                        No requisitions yet. Create your first purchase requisition.
+                                    </td>
+                                </tr>
+                                <tr th:each="req : ${recentRequisitions}">
+                                    <td>
+                                        <a th:href="@{/ui/requisitions/{id}(id=${req.id})}"
+                                           th:text="${req.requisitionNumber}">REQ-1</a>
+                                    </td>
+                                    <td th:text="${req.title}">Title</td>
+                                    <td th:text="${req.departmentName}">IT</td>
+                                    <td class="text-end"
+                                        th:text="${req.currency + ' ' + #numbers.formatDecimal(req.totalAmount, 1, 'COMMA', 2, 'POINT')}">
+                                        USD 0.00
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-secondary" th:text="${req.status}">DRAFT</span>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Department Budgets -->
+            <div class="col-lg-5">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">Department Budget Utilization</span>
+                        <a th:href="@{/ui/master-data}" class="btn btn-sm btn-outline-secondary">Manage</a>
+                    </div>
+                    <div class="card-body">
+                        <div th:each="dept : ${departments}" class="mb-3">
+                            <div class="d-flex justify-content-between small mb-1">
+                                <strong th:text="${dept.name + ' (' + dept.code + ')'}">IT</strong>
+                                <span>
+                                    <span th:text="${#numbers.formatDecimal(dept.committedSpend, 1, 'COMMA', 2, 'POINT')}">0.00</span>
+                                    /
+                                    <span th:text="${#numbers.formatDecimal(dept.annualBudget, 1, 'COMMA', 2, 'POINT')}">0.00</span>
+                                </span>
+                            </div>
+                            <div class="progress" style="height: 8px;"
+                                 th:with="pct=${dept.annualBudget.signum() > 0 ? (dept.committedSpend.doubleValue() * 100.0 / dept.annualBudget.doubleValue()) : 0}">
+                                <div class="progress-bar" role="progressbar"
+                                     th:style="|width: ${pct > 100 ? 100 : pct}%|">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

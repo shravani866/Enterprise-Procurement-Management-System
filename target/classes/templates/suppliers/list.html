@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Suppliers')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell('Supplier Directory', ~{::section})}">
+    <section>
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <form th:action="@{/ui/suppliers}" method="get" class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label for="searchInput" class="form-label small text-muted mb-1">Search</label>
+                        <input id="searchInput" type="text" name="q" class="form-control"
+                               placeholder="Search by supplier name, code, or GSTIN/Tax ID"
+                               th:value="${searchQuery}">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="statusSelect" class="form-label small text-muted mb-1">Status</label>
+                        <select id="statusSelect" name="status" class="form-select">
+                            <option value="">All Statuses</option>
+                            <option th:each="st : ${statuses}"
+                                    th:value="${st}"
+                                    th:text="${st}"
+                                    th:selected="${st == selectedStatus}">STATUS</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-flex gap-2 justify-content-md-end">
+                        <button type="submit" class="btn btn-outline-primary">
+                            <i class="bi bi-search me-1"></i>Filter
+                        </button>
+                        <a th:href="@{/ui/suppliers}" class="btn btn-outline-secondary">Reset</a>
+                        <a th:href="@{/ui/suppliers/new}" class="btn btn-primary">
+                            <i class="bi bi-plus-lg me-1"></i>Register Supplier
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">Registered Suppliers</span>
+                <span class="badge bg-light text-dark border"
+                      th:text="${#lists.size(suppliers) + ' record(s)'}">0 record(s)</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>Code</th>
+                            <th>Supplier Name</th>
+                            <th>GSTIN / Tax ID</th>
+                            <th>Status</th>
+                            <th>Compliance</th>
+                            <th class="text-end">Rating</th>
+                            <th class="text-end">OTD %</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(suppliers)}">
+                            <td colspan="8" class="text-center text-muted py-4">
+                                No suppliers match the current filter criteria.
+                            </td>
+                        </tr>
+                        <tr th:each="sup : ${suppliers}">
+                            <td><code th:text="${sup.supplierCode}">SUP-1001</code></td>
+                            <td>
+                                <a class="fw-medium text-decoration-none"
+                                   th:href="@{/ui/suppliers/{id}(id=${sup.id})}"
+                                   th:text="${sup.name}">Supplier</a>
+                                <div class="small text-muted" th:text="${sup.contactEmail}">email</div>
+                            </td>
+                            <td th:text="${sup.taxId}">TAX-ID</td>
+                            <td>
+                                <span class="badge"
+                                      th:text="${sup.status}"
+                                      th:classappend="${sup.status.name() == 'ACTIVE'} ? 'bg-success' :
+                                                      (${sup.status.name() == 'PENDING_VALIDATION'} ? 'bg-warning text-dark' :
+                                                      (${sup.status.name() == 'SUSPENDED'} ? 'bg-secondary' : 'bg-danger'))">
+                                    STATUS
+                                </span>
+                            </td>
+                            <td>
+                                <span th:if="${sup.complianceVerified}" class="badge bg-success-subtle text-success border border-success-subtle">
+                                    <i class="bi bi-shield-check me-1"></i>Verified
+                                </span>
+                                <span th:unless="${sup.complianceVerified}" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                                    <i class="bi bi-clock me-1"></i>Pending
+                                </span>
+                            </td>
+                            <td class="text-end" th:text="${#numbers.formatDecimal(sup.rating, 1, 2)} + ' / 5.00'">0.00 / 5.00</td>
+                            <td class="text-end" th:text="${#numbers.formatDecimal(sup.onTimeDeliveryRate, 1, 2)} + '%'">100.00%</td>
+                            <td class="text-end">
+                                <a th:href="@{/ui/suppliers/{id}(id=${sup.id})}"
+                                   class="btn btn-sm btn-outline-primary">
+                                    Manage
+                                </a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

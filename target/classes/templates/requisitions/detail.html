@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${requisition.requisitionNumber})}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell('Requisition Details & Approval Timeline', ~{::section})}">
+    <section>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <a th:href="@{/ui/requisitions}" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to Requisitions
+            </a>
+            <div class="d-flex flex-wrap gap-2">
+                <a th:if="${requisition.status.name() == 'DRAFT' or requisition.status.name() == 'RETURNED_FOR_CHANGES'}"
+                   th:href="@{/ui/requisitions/{id}/edit(id=${requisition.id})}"
+                   class="btn btn-sm btn-outline-primary">Edit</a>
+                <button th:if="${requisition.status.name() == 'DRAFT' or requisition.status.name() == 'RETURNED_FOR_CHANGES'}"
+                        type="button" id="submitReqBtn" class="btn btn-sm btn-primary">
+                    Submit for Approval
+                </button>
+                <button th:if="${requisition.status.name() == 'DRAFT' or requisition.status.name() == 'SUBMITTED' or requisition.status.name() == 'PENDING_APPROVAL' or requisition.status.name() == 'RETURNED_FOR_CHANGES' or requisition.status.name() == 'ESCALATED'}"
+                        type="button" id="cancelReqBtn" class="btn btn-sm btn-outline-danger">
+                    Cancel Requisition
+                </button>
+            </div>
+        </div>
+
+        <div id="detailAlert" class="alert d-none" role="alert"></div>
+
+        <!-- Summary Card -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                    <div>
+                        <span class="text-muted small" th:text="${requisition.requisitionNumber}">REQ-2026</span>
+                        <h2 class="h4 mb-1" th:text="${requisition.title}">Requisition Title</h2>
+                        <p class="text-muted mb-0" th:if="${requisition.description != null}" th:text="${requisition.description}">Justification</p>
+                    </div>
+                    <div class="text-md-end">
+                        <span class="badge fs-6 mb-1"
+                              th:text="${requisition.status}"
+                              th:classappend="${requisition.status.name() == 'APPROVED' or requisition.status.name() == 'CONVERTED_TO_PO'} ? 'bg-success' :
+                                              (${requisition.status.name() == 'PENDING_APPROVAL' or requisition.status.name() == 'SUBMITTED'} ? 'bg-primary' :
+                                              (${requisition.status.name() == 'RETURNED_FOR_CHANGES'} ? 'bg-warning text-dark' :
+                                              (${requisition.status.name() == 'REJECTED' or requisition.status.name() == 'ESCALATED'} ? 'bg-danger' : 'bg-secondary')))">
+                            STATUS
+                        </span>
+                        <div class="fs-5 fw-bold"
+                             th:text="${requisition.currency + ' ' + #numbers.formatDecimal(requisition.totalAmount, 1, 'COMMA', 2, 'POINT')}">
+                            USD 0.00
+                        </div>
+                    </div>
+                </div>
+
+                <div th:if="${requisition.rejectionReason != null}" class="alert alert-warning py-2 mb-3">
+                    <strong>Workflow Note / Reason:</strong> <span th:text="${requisition.rejectionReason}">Reason</span>
+                </div>
+
+                <div class="row g-3 small border-top pt-3">
+                    <div class="col-md-3">
+                        <div class="text-muted">Requester</div>
+                        <strong th:text="${requisition.requesterFullName + ' (' + requisition.requesterUsername + ')'}">Requester</strong>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-muted">Department</div>
+                        <strong th:text="${requisition.departmentName}">IT</strong>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-muted">Category</div>
+                        <strong th:text="${requisition.categoryName}">Category</strong>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-muted">Preferred Supplier</div>
+                        <strong th:text="${requisition.preferredSupplierName != null ? requisition.preferredSupplierName : 'Not specified'}">Supplier</strong>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-muted">Needed By</div>
+                        <span th:text="${requisition.neededByDate != null ? requisition.neededByDate : '—'}">—</span>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-muted">Submitted At</div>
+                        <span th:text="${requisition.submittedAt != null ? #temporals.format(requisition.submittedAt, 'yyyy-MM-dd HH:mm') : 'Not submitted'}">—</span>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-muted">Approved At</div>
+                        <span th:text="${requisition.approvedAt != null ? #temporals.format(requisition.approvedAt, 'yyyy-MM-dd HH:mm') : '—'}">—</span>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-muted">Version</div>
+                        <span th:text="'v' + ${requisition.version}">v0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Inline Approver Actions (when active user holds current pending step) -->
+        <div th:if="${actionableStep != null}" class="card border-primary shadow-sm mb-4">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">
+                    <i class="bi bi-check2-circle me-1"></i>
+                    <span th:text="'Action Required: Level ' + ${actionableStep.levelOrder} + ' (' + ${actionableStep.requiredRole} + ')'">Action Required</span>
+                </span>
+                <span class="badge bg-light text-dark" th:text="${actionableStep.stepStatus}">PENDING</span>
+            </div>
+            <div class="card-body d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-success btn-sm js-step-action"
+                        data-action="approve" th:attr="data-step-id=${actionableStep.stepId}">
+                    Approve
+                </button>
+                <button type="button" class="btn btn-warning btn-sm js-step-action"
+                        data-action="return-for-changes" th:attr="data-step-id=${actionableStep.stepId}">
+                    Return for Changes
+                </button>
+                <button type="button" class="btn btn-danger btn-sm js-step-action"
+                        data-action="reject" th:attr="data-step-id=${actionableStep.stepId}">
+                    Reject
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm js-step-action"
+                        data-action="escalate" th:attr="data-step-id=${actionableStep.stepId}">
+                    Escalate
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm js-reassign-btn"
+                        th:attr="data-step-id=${actionableStep.stepId}">
+                    Reassign / Delegate
+                </button>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- Line Items -->
+            <div class="col-lg-7">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-white fw-semibold">Line Items</div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Item</th>
+                                    <th class="text-end">Qty</th>
+                                    <th class="text-end">Unit Price</th>
+                                    <th class="text-end">Line Total</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:each="item : ${requisition.items}">
+                                    <td th:text="${item.lineNumber}">1</td>
+                                    <td>
+                                        <div class="fw-medium" th:text="${item.itemName}">Item</div>
+                                        <div class="small text-muted" th:if="${item.description != null}" th:text="${item.description}">Desc</div>
+                                    </td>
+                                    <td class="text-end" th:text="${item.quantity + ' ' + item.unitOfMeasure}">1 EA</td>
+                                    <td class="text-end" th:text="${#numbers.formatDecimal(item.unitPrice, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+                                    <td class="text-end fw-medium" th:text="${#numbers.formatDecimal(item.lineTotal, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Approval Timeline -->
+            <div class="col-lg-5">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-white fw-semibold">Approval Timeline</div>
+                    <div class="card-body">
+                        <div th:if="${#lists.isEmpty(requisition.approvalSteps)}" class="text-muted small">
+                            Approval steps will be generated once this requisition is submitted.
+                        </div>
+
+                        <div th:each="step : ${requisition.approvalSteps}" class="border rounded p-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <div>
+                                    <span class="badge bg-dark me-1" th:text="'Level ' + ${step.levelOrder}">Level 1</span>
+                                    <span class="fw-semibold small" th:text="${step.requiredRole}">APPROVER</span>
+                                </div>
+                                <span class="badge"
+                                      th:text="${step.status}"
+                                      th:classappend="${step.status.name() == 'APPROVED'} ? 'bg-success' :
+                                                      (${step.status.name() == 'REJECTED'} ? 'bg-danger' :
+                                                      (${step.status.name() == 'RETURNED'} ? 'bg-warning text-dark' :
+                                                      (${step.status.name() == 'ESCALATED' or step.status.name() == 'TIMED_OUT'} ? 'bg-danger' :
+                                                      (${step.status.name() == 'REASSIGNED'} ? 'bg-info text-dark' :
+                                                      (${step.status.name() == 'SKIPPED'} ? 'bg-secondary' : 'bg-primary')))))">
+                                    PENDING
+                                </span>
+                            </div>
+
+                            <div class="small text-muted mb-1">
+                                Assigned:
+                                <strong th:text="${step.assignedApproverUsername != null ? step.assignedApproverUsername : 'Role Queue'}">approver.it</strong>
+                                <span th:if="${step.delegatedFromUsername != null}" class="ms-1 text-info-emphasis">
+                                    (delegated from <code th:text="${step.delegatedFromUsername}">orig</code>)
+                                </span>
+                            </div>
+
+                            <div class="small text-muted" th:if="${step.actedByUsername != null}">
+                                Acted by <strong th:text="${step.actedByUsername}">user</strong>
+                                at <span th:text="${step.actedAt != null ? #temporals.format(step.actedAt, 'yyyy-MM-dd HH:mm') : ''}">time</span>
+                            </div>
+
+                            <div class="small text-muted" th:if="${step.actedByUsername == null and step.dueAt != null}">
+                                SLA Due: <span th:text="${#temporals.format(step.dueAt, 'yyyy-MM-dd HH:mm')}">due</span>
+                            </div>
+
+                            <div class="mt-2 p-2 bg-light rounded small" th:if="${step.comments != null and !step.comments.isBlank()}"
+                                 th:text="${step.comments}">Comments</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Decision Modal -->
+        <div class="modal fade" id="stepActionModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <form id="stepActionForm" class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="stepModalTitle">Workflow Decision</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="actionStepId">
+                        <input type="hidden" id="actionType">
+                        <label for="stepComments" class="form-label small">Comments / Reason</label>
+                        <textarea id="stepComments" class="form-control" rows="3" maxlength="1000"></textarea>
+                        <div class="invalid-feedback">Comments are required for this action.</div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Confirm</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Reassign Modal -->
+        <div class="modal fade" id="reassignModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <form id="reassignForm" class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Reassign / Delegate Approval Step</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="reassignStepId">
+                        <div class="mb-3">
+                            <label for="targetApproverSelect" class="form-label small">Target Approver <span class="text-danger">*</span></label>
+                            <select id="targetApproverSelect" class="form-select" required>
+                                <option th:each="u : ${activeUsers}" th:value="${u.id}"
+                                        th:text="${u.fullName + ' (' + u.username + ')'}">User</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="reassignReason" class="form-label small">Reason</label>
+                            <textarea id="reassignReason" class="form-control" rows="2" maxlength="500"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Reassign Step</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script th:inline="javascript">
+            document.addEventListener('DOMContentLoaded', () => {
+                const reqId = /*[[${requisition.id}]]*/ 0;
+                const alertBox = document.getElementById('detailAlert');
+                const activeUser = () => document.getElementById('demoUserSelect')?.value || 'requester.it';
+
+                function showError(msg) {
+                    alertBox.className = 'alert alert-danger';
+                    alertBox.textContent = msg;
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+
+                async function postJson(url, body) {
+                    const options = { method: 'POST', headers: { 'X-User': activeUser() } };
+                    if (body !== undefined) {
+                        options.headers['Content-Type'] = 'application/json';
+                        options.body = JSON.stringify(body);
+                    }
+                    const res = await fetch(url, options);
+                    const data = await res.json();
+                    if (!res.ok) {
+                        throw new Error(data.message || 'Action failed');
+                    }
+                    return data;
+                }
+
+                document.getElementById('submitReqBtn')?.addEventListener('click', async () => {
+                    if (!confirm('Submit this requisition into the approval workflow?')) return;
+                    try {
+                        await postJson(`/api/v1/requisitions/${reqId}/submit`);
+                        window.location.reload();
+                    } catch (err) {
+                        showError(err.message);
+                    }
+                });
+
+                document.getElementById('cancelReqBtn')?.addEventListener('click', async () => {
+                    const reason = prompt('Enter optional cancellation reason:');
+                    if (reason === null) return;
+                    const q = reason.trim() ? `?reason=${encodeURIComponent(reason.trim())}` : '';
+                    try {
+                        await postJson(`/api/v1/requisitions/${reqId}/cancel${q}`);
+                        window.location.reload();
+                    } catch (err) {
+                        showError(err.message);
+                    }
+                });
+
+                const stepModal = new bootstrap.Modal(document.getElementById('stepActionModal'));
+                const stepComments = document.getElementById('stepComments');
+                let needsComment = false;
+
+                document.querySelectorAll('.js-step-action').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const action = btn.dataset.action;
+                        needsComment = (action === 'reject' || action === 'return-for-changes');
+                        document.getElementById('actionStepId').value = btn.dataset.stepId;
+                        document.getElementById('actionType').value = action;
+                        document.getElementById('stepModalTitle').textContent = `Confirm: ${action.replaceAll('-', ' ').toUpperCase()}`;
+                        stepComments.value = '';
+                        stepComments.classList.remove('is-invalid');
+                        stepModal.show();
+                    });
+                });
+
+                document.getElementById('stepActionForm')?.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const comments = stepComments.value.trim();
+                    if (needsComment && !comments) {
+                        stepComments.classList.add('is-invalid');
+                        return;
+                    }
+                    const stepId = document.getElementById('actionStepId').value;
+                    const action = document.getElementById('actionType').value;
+                    try {
+                        await postJson(`/api/v1/approvals/${stepId}/${action}`, { comments: comments || null });
+                        window.location.reload();
+                    } catch (err) {
+                        stepModal.hide();
+                        showError(err.message);
+                    }
+                });
+
+                const reassignModal = new bootstrap.Modal(document.getElementById('reassignModal'));
+                document.querySelectorAll('.js-reassign-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        document.getElementById('reassignStepId').value = btn.dataset.stepId;
+                        document.getElementById('reassignReason').value = '';
+                        reassignModal.show();
+                    });
+                });
+
+                document.getElementById('reassignForm')?.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const stepId = document.getElementById('reassignStepId').value;
+                    try {
+                        await postJson(`/api/v1/approvals/${stepId}/reassign`, {
+                            targetApproverId: Number(document.getElementById('targetApproverSelect').value),
+                            reason: document.getElementById('reassignReason').value.trim() || null
+                        });
+                        window.location.reload();
+                    } catch (err) {
+                        reassignModal.hide();
+                        showError(err.message);
+                    }
+                });
+            });
+        </script>
+    </section>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

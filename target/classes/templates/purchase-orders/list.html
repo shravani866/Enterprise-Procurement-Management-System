@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Purchase Orders')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell('Purchase Orders', ~{::section})}">
+    <section>
+        <div id="poListAlert" class="alert d-none" role="alert"></div>
+
+        <!-- Approved Requisitions Ready for PO Generation -->
+        <div th:if="${!#lists.isEmpty(approvedRequisitions)}" class="card border-success shadow-sm mb-4">
+            <div class="card-header bg-success-subtle text-success-emphasis d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">
+                    <i class="bi bi-check2-circle me-1"></i>Approved Requisitions Ready for PO Generation
+                </span>
+                <span class="badge bg-success" th:text="${#lists.size(approvedRequisitions) + ' ready'}">0</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>Requisition #</th>
+                            <th>Title</th>
+                            <th>Department</th>
+                            <th>Preferred Supplier</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="req : ${approvedRequisitions}">
+                            <td>
+                                <a th:href="@{/ui/requisitions/{id}(id=${req.id})}"
+                                   class="fw-medium text-decoration-none"
+                                   th:text="${req.requisitionNumber}">REQ-1</a>
+                            </td>
+                            <td th:text="${req.title}">Title</td>
+                            <td th:text="${req.departmentName}">IT</td>
+                            <td th:text="${req.preferredSupplierName != null ? req.preferredSupplierName : 'Select supplier'}">Supplier</td>
+                            <td class="text-end fw-medium"
+                                th:text="${req.currency + ' ' + #numbers.formatDecimal(req.totalAmount, 1, 'COMMA', 2, 'POINT')}">USD 0.00</td>
+                            <td class="text-end">
+                                <button type="button"
+                                        class="btn btn-sm btn-success js-open-generate-po"
+                                        th:data-req-id="${req.id}"
+                                        th:data-req-number="${req.requisitionNumber}"
+                                        th:data-supplier-id="${req.preferredSupplierId}"
+                                        th:data-needed-by="${req.neededByDate}">
+                                    <i class="bi bi-file-earmark-plus me-1"></i>Generate PO
+                                </button>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="card shadow-sm mb-3">
+            <div class="card-body py-2">
+                <form th:action="@{/ui/purchase-orders}" method="get" class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label class="form-label small text-muted mb-1">Search</label>
+                        <input type="text" name="q" class="form-control form-control-sm"
+                               placeholder="PO #, supplier, requisition #, or department"
+                               th:value="${searchQuery}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small text-muted mb-1">Status</label>
+                        <select name="status" class="form-select form-select-sm">
+                            <option value="">All Statuses</option>
+                            <option th:each="st : ${statuses}" th:value="${st}" th:text="${st}"
+                                    th:selected="${st == selectedStatus}">STATUS</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 d-flex gap-2 justify-content-md-end">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Filter</button>
+                        <a th:href="@{/ui/purchase-orders}" class="btn btn-sm btn-outline-secondary">Reset</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Purchase Orders Table -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">Purchase Orders</span>
+                <div class="d-flex align-items-center gap-2">
+                    <a th:href="@{/ui/goods-receipts}" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-box-seam me-1"></i>Goods Receipts
+                    </a>
+                    <span class="badge bg-light text-dark border"
+                          th:text="${#lists.size(purchaseOrders) + ' record(s)'}">0</span>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>PO #</th>
+                            <th>Supplier</th>
+                            <th>Requisition Ref</th>
+                            <th>Date</th>
+                            <th class="text-end">Total Amount</th>
+                            <th style="min-width: 160px;">Fulfillment</th>
+                            <th>Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(purchaseOrders)}">
+                            <td colspan="8" class="text-center text-muted py-4">
+                                No purchase orders found for the selected criteria.
+                            </td>
+                        </tr>
+                        <tr th:each="po : ${purchaseOrders}">
+                            <td>
+                                <a th:href="@{/ui/purchase-orders/{id}(id=${po.id})}"
+                                   class="fw-semibold text-decoration-none"
+                                   th:text="${po.poNumber}">PO-2026-0001</a>
+                                <div class="small text-muted" th:text="${po.departmentName}">IT</div>
+                            </td>
+                            <td>
+                                <div th:text="${po.supplierName}">Supplier</div>
+                                <div class="small text-muted" th:text="${po.supplierCode}">SUP-1001</div>
+                            </td>
+                            <td>
+                                <a th:if="${po.requisitionId != null}"
+                                   th:href="@{/ui/requisitions/{id}(id=${po.requisitionId})}"
+                                   class="text-decoration-none"
+                                   th:text="${po.requisitionNumber}">REQ-2026</a>
+                                <span th:if="${po.requisitionId == null}" class="text-muted">—</span>
+                            </td>
+                            <td class="small text-muted"
+                                th:text="${#temporals.format(po.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-04</td>
+                            <td class="text-end fw-medium"
+                                th:text="${po.currency + ' ' + #numbers.formatDecimal(po.totalAmount, 1, 'COMMA', 2, 'POINT')}">USD 0.00</td>
+                            <td>
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span class="text-muted">Received</span>
+                                    <span class="fw-medium"
+                                          th:text="${#numbers.formatDecimal(po.fulfillmentPercentage, 1, 2) + '%'}">0.00%</span>
+                                </div>
+                                <div class="progress" style="height: 7px;">
+                                    <div class="progress-bar"
+                                         role="progressbar"
+                                         th:classappend="${po.fulfillmentPercentage >= 100} ? 'bg-success' : (${po.fulfillmentPercentage > 0} ? 'bg-info' : 'bg-secondary')"
+                                         th:style="|width: ${po.fulfillmentPercentage > 100 ? 100 : po.fulfillmentPercentage}%|"></div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge"
+                                      th:text="${po.status}"
+                                      th:classappend="${po.status.name() == 'RECEIVED' or po.status.name() == 'CLOSED'} ? 'bg-success' :
+                                                      (${po.status.name() == 'ISSUED' or po.status.name() == 'ACKNOWLEDGED'} ? 'bg-primary' :
+                                                      (${po.status.name() == 'PARTIALLY_RECEIVED'} ? 'bg-info text-dark' :
+                                                      (${po.status.name() == 'CANCELLED'} ? 'bg-danger' : 'bg-secondary')))">
+                                    STATUS
+                                </span>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a th:href="@{/ui/purchase-orders/{id}(id=${po.id})}"
+                                   class="btn btn-sm btn-outline-primary">Details</a>
+                                <a th:if="${po.status.name() == 'ISSUED' or po.status.name() == 'ACKNOWLEDGED' or po.status.name() == 'PARTIALLY_RECEIVED'}"
+                                   th:href="@{/ui/goods-receipts(purchaseOrderId=${po.id})}"
+                                   class="btn btn-sm btn-outline-success">Receive</a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Generate PO Modal -->
+        <div class="modal fade" id="generatePoModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <form id="generatePoForm" class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Generate Purchase Order</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="genReqId">
+                        <div class="mb-2 small text-muted">
+                            Source Requisition: <strong id="genReqNumber">REQ</strong>
+                        </div>
+                        <div class="mb-3">
+                            <label for="genSupplierId" class="form-label small fw-semibold">Supplier</label>
+                            <select id="genSupplierId" class="form-select form-select-sm" required>
+                                <option value="">Select active supplier...</option>
+                                <option th:each="sup : ${activeSuppliers}"
+                                        th:value="${sup.id}"
+                                        th:text="${sup.name + ' (' + sup.supplierCode + ')'}">Supplier</option>
+                            </select>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label for="genPaymentTerms" class="form-label small">Payment Terms</label>
+                                <input id="genPaymentTerms" type="text" class="form-control form-control-sm" value="NET_30">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="genDeliveryDate" class="form-label small">Expected Delivery Date</label>
+                                <input id="genDeliveryDate" type="date" class="form-control form-control-sm">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="genShippingAddress" class="form-label small">Shipping Address</label>
+                            <input id="genShippingAddress" type="text" class="form-control form-control-sm"
+                                   placeholder="Central Receiving Warehouse">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-sm btn-success">Create Draft PO</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script th:inline="javascript">
+            document.addEventListener('DOMContentLoaded', () => {
+                const modalEl = document.getElementById('generatePoModal');
+                const modal = modalEl ? new bootstrap.Modal(modalEl) : null;
+                const alertBox = document.getElementById('poListAlert');
+
+                function showError(msg) {
+                    alertBox.textContent = msg;
+                    alertBox.className = 'alert alert-danger';
+                }
+
+                document.querySelectorAll('.js-open-generate-po').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        document.getElementById('genReqId').value = btn.dataset.reqId;
+                        document.getElementById('genReqNumber').textContent = btn.dataset.reqNumber;
+                        document.getElementById('genSupplierId').value = btn.dataset.supplierId || '';
+                        document.getElementById('genDeliveryDate').value = btn.dataset.neededBy || '';
+                        modal.show();
+                    });
+                });
+
+                document.getElementById('generatePoForm')?.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const activeUser = document.getElementById('demoUserSelect')?.value || 'proc.manager';
+                    const payload = {
+                        requisitionId: Number(document.getElementById('genReqId').value),
+                        supplierId: Number(document.getElementById('genSupplierId').value),
+                        paymentTerms: document.getElementById('genPaymentTerms').value.trim() || 'NET_30',
+                        shippingAddress: document.getElementById('genShippingAddress').value.trim() || null,
+                        expectedDeliveryDate: document.getElementById('genDeliveryDate').value || null
+                    };
+                    try {
+                        const res = await fetch('/api/v1/purchase-orders', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-User': activeUser },
+                            body: JSON.stringify(payload)
+                        });
+                        const data = await res.json();
+                        if (!res.ok) {
+                            throw new Error(data.message || 'Unable to create purchase order');
+                        }
+                        window.location.href = `/ui/purchase-orders/${data.id}`;
+                    } catch (err) {
+                        modal?.hide();
+                        showError(err.message);
+                    }
+                });
+            });
+        </script>
+    </section>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

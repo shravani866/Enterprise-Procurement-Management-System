@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Master Data')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell('Master Data & Approval Hierarchy', ~{::section})}">
+    <section>
+        <div id="masterDataAlert" class="alert d-none" role="alert"></div>
+
+        <!-- Search & Filter Bar -->
+        <div class="card shadow-sm mb-3">
+            <div class="card-body py-2">
+                <form th:action="@{/ui/master-data}" method="get" class="row g-2 align-items-center">
+                    <input type="hidden" name="tab" id="activeTabField" th:value="${activeTab}">
+                    <div class="col-md-6">
+                        <input type="text" name="q" class="form-control form-control-sm"
+                               placeholder="Search departments, categories, or approval rules..."
+                               th:value="${searchQuery}">
+                    </div>
+                    <div class="col-md-6 d-flex gap-2 justify-content-md-end">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-search me-1"></i>Search
+                        </button>
+                        <a th:href="@{/ui/master-data(tab=${activeTab})}" class="btn btn-sm btn-outline-secondary">Reset</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <ul class="nav nav-tabs mb-3" id="masterDataTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" th:classappend="${activeTab == 'departments'} ? 'active'"
+                        id="departments-tab" data-bs-toggle="tab" data-bs-target="#departments-pane"
+                        type="button" role="tab" data-tab-name="departments">
+                    Departments (<span th:text="${#lists.size(departments)}">0</span>)
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" th:classappend="${activeTab == 'categories'} ? 'active'"
+                        id="categories-tab" data-bs-toggle="tab" data-bs-target="#categories-pane"
+                        type="button" role="tab" data-tab-name="categories">
+                    Procurement Categories (<span th:text="${#lists.size(categories)}">0</span>)
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" th:classappend="${activeTab == 'rules'} ? 'active'"
+                        id="rules-tab" data-bs-toggle="tab" data-bs-target="#rules-pane"
+                        type="button" role="tab" data-tab-name="rules">
+                    Approval Hierarchy &amp; Rules (<span th:text="${#lists.size(approvalRules)}">0</span>)
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <!-- Departments Pane -->
+            <div class="tab-pane fade" th:classappend="${activeTab == 'departments'} ? 'show active'"
+                 id="departments-pane" role="tabpanel">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">Departments &amp; Annual Budgets</span>
+                        <button type="button" class="btn btn-primary btn-sm" id="newDeptBtn">
+                            <i class="bi bi-plus-lg me-1"></i>New Department
+                        </button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                <tr>
+                                    <th>Code</th>
+                                    <th>Name</th>
+                                    <th>Cost Center</th>
+                                    <th class="text-end">Annual Budget</th>
+                                    <th class="text-end">Committed</th>
+                                    <th class="text-end">Remaining</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Action</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:if="${#lists.isEmpty(departments)}">
+                                    <td colspan="8" class="text-center text-muted py-4">No departments found.</td>
+                                </tr>
+                                <tr th:each="dept : ${departments}">
+                                    <td><code th:text="${dept.code}">IT</code></td>
+                                    <td class="fw-medium" th:text="${dept.name}">Information Technology</td>
+                                    <td th:text="${dept.costCenter}">CC-1001</td>
+                                    <td class="text-end" th:text="${#numbers.formatDecimal(dept.annualBudget, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+                                    <td class="text-end" th:text="${#numbers.formatDecimal(dept.committedSpend, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+                                    <td class="text-end" th:text="${#numbers.formatDecimal(dept.remainingBudget, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+                                    <td>
+                                        <span th:if="${dept.active}" class="badge bg-success">Active</span>
+                                        <span th:unless="${dept.active}" class="badge bg-secondary">Inactive</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-sm btn-outline-primary js-edit-dept"
+                                                th:attr="data-id=${dept.id},data-code=${dept.code},data-name=${dept.name},data-cost-center=${dept.costCenter},data-budget=${dept.annualBudget},data-active=${dept.active}">
+                                            Edit
+                                        </button>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Categories Pane -->
+            <div class="tab-pane fade" th:classappend="${activeTab == 'categories'} ? 'show active'"
+                 id="categories-pane" role="tabpanel">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">Procurement Categories</span>
+                        <button type="button" class="btn btn-primary btn-sm" id="newCatBtn">
+                            <i class="bi bi-plus-lg me-1"></i>New Category
+                        </button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                <tr>
+                                    <th>Code</th>
+                                    <th>Name</th>
+                                    <th>Parent Category</th>
+                                    <th>Description</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Action</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:if="${#lists.isEmpty(categories)}">
+                                    <td colspan="6" class="text-center text-muted py-4">No categories found.</td>
+                                </tr>
+                                <tr th:each="cat : ${categories}">
+                                    <td><code th:text="${cat.code}">IT_HW</code></td>
+                                    <td class="fw-medium" th:text="${cat.name}">IT Hardware</td>
+                                    <td th:text="${cat.parentCategoryName != null ? cat.parentCategoryName : '—'}">—</td>
+                                    <td class="small text-muted" th:text="${cat.description}">Description</td>
+                                    <td>
+                                        <span th:if="${cat.active}" class="badge bg-success">Active</span>
+                                        <span th:unless="${cat.active}" class="badge bg-secondary">Inactive</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <button type="button"
+                                                class="btn btn-sm js-toggle-cat"
+                                                th:classappend="${cat.active} ? 'btn-outline-secondary' : 'btn-outline-success'"
+                                                th:attr="data-id=${cat.id},data-active=${!cat.active}"
+                                                th:text="${cat.active} ? 'Deactivate' : 'Activate'">
+                                            Toggle
+                                        </button>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Approval Rules Pane -->
+            <div class="tab-pane fade" th:classappend="${activeTab == 'rules'} ? 'show active'"
+                 id="rules-pane" role="tabpanel">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">Approval Hierarchy &amp; Threshold Rules</span>
+                        <button type="button" class="btn btn-primary btn-sm" id="newRuleBtn">
+                            <i class="bi bi-plus-lg me-1"></i>New Approval Rule
+                        </button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                <tr>
+                                    <th>Level</th>
+                                    <th>Rule Name</th>
+                                    <th>Department</th>
+                                    <th>Category</th>
+                                    <th class="text-end">Amount Range</th>
+                                    <th>Approver Role</th>
+                                    <th>Escalation</th>
+                                    <th>SLA</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:if="${#lists.isEmpty(approvalRules)}">
+                                    <td colspan="10" class="text-center text-muted py-4">No approval rules configured.</td>
+                                </tr>
+                                <tr th:each="rule : ${approvalRules}">
+                                    <td><span class="badge bg-dark" th:text="'L' + ${rule.levelOrder}">L1</span></td>
+                                    <td class="fw-medium" th:text="${rule.name}">Rule Name</td>
+                                    <td th:text="${rule.departmentName}">All Departments</td>
+                                    <td th:text="${rule.categoryName}">All Categories</td>
+                                    <td class="text-end text-nowrap">
+                                        <span th:text="${#numbers.formatDecimal(rule.minAmount, 1, 'COMMA', 2, 'POINT')}">0.00</span>
+                                        –
+                                        <span th:text="${rule.maxAmount != null ? #numbers.formatDecimal(rule.maxAmount, 1, 'COMMA', 2, 'POINT') : 'Unbounded'}">Unbounded</span>
+                                    </td>
+                                    <td><span class="badge bg-info text-dark" th:text="${rule.approverRole}">APPROVER</span></td>
+                                    <td>
+                                        <span th:if="${rule.escalationRole != null}" class="badge bg-warning text-dark"
+                                              th:text="${rule.escalationRole}">PROCUREMENT_MANAGER</span>
+                                        <span th:if="${rule.escalationRole == null}" class="text-muted small">—</span>
+                                    </td>
+                                    <td th:text="${rule.slaHours} + 'h'">24h</td>
+                                    <td>
+                                        <span th:if="${rule.active}" class="badge bg-success">Active</span>
+                                        <span th:unless="${rule.active}" class="badge bg-secondary">Inactive</span>
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        <button type="button" class="btn btn-sm btn-outline-primary js-edit-rule"
+                                                th:attr="data-id=${rule.id},
+                                                         data-name=${rule.name},
+                                                         data-dept-id=${rule.departmentId},
+                                                         data-cat-id=${rule.categoryId},
+                                                         data-min=${rule.minAmount},
+                                                         data-max=${rule.maxAmount},
+                                                         data-level=${rule.levelOrder},
+                                                         data-role=${rule.approverRole},
+                                                         data-esc-role=${rule.escalationRole},
+                                                         data-sla=${rule.slaHours},
+                                                         data-active=${rule.active}">
+                                            Edit
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-sm js-toggle-rule"
+                                                th:classappend="${rule.active} ? 'btn-outline-secondary' : 'btn-outline-success'"
+                                                th:attr="data-id=${rule.id},data-active=${!rule.active}"
+                                                th:text="${rule.active} ? 'Deactivate' : 'Activate'">
+                                            Toggle
+                                        </button>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Department Modal -->
+        <div class="modal fade" id="deptModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <form id="deptForm" class="modal-content needs-validation" novalidate>
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="deptModalTitle">Department</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="deptModalAlert" class="alert alert-danger d-none"></div>
+                        <input type="hidden" id="deptId">
+                        <div class="mb-3">
+                            <label class="form-label small">Department Code <span class="text-danger">*</span></label>
+                            <input id="deptCode" type="text" class="form-control" maxlength="30" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small">Department Name <span class="text-danger">*</span></label>
+                            <input id="deptName" type="text" class="form-control" maxlength="120" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small">Cost Center <span class="text-danger">*</span></label>
+                            <input id="deptCostCenter" type="text" class="form-control" maxlength="50" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small">Annual Budget <span class="text-danger">*</span></label>
+                            <input id="deptBudget" type="number" step="0.01" min="0" class="form-control" required>
+                        </div>
+                        <div class="form-check">
+                            <input id="deptActive" type="checkbox" class="form-check-input" checked>
+                            <label class="form-check-label small" for="deptActive">Active</label>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Save Department</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Category Modal -->
+        <div class="modal fade" id="catModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <form id="catForm" class="modal-content needs-validation" novalidate>
+                    <div class="modal-header">
+                        <h5 class="modal-title">Create Procurement Category</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="catModalAlert" class="alert alert-danger d-none"></div>
+                        <div class="mb-3">
+                            <label class="form-label small">Category Code <span class="text-danger">*</span></label>
+                            <input id="catCode" type="text" class="form-control" maxlength="30" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small">Category Name <span class="text-danger">*</span></label>
+                            <input id="catName" type="text" class="form-control" maxlength="120" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small">Parent Category</label>
+                            <select id="catParentId" class="form-select">
+                                <option value="">None (Top-level)</option>
+                                <option th:each="c : ${allCategories}" th:value="${c.id}" th:text="${c.name + ' (' + c.code + ')'}">Category</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small">Description</label>
+                            <textarea id="catDesc" class="form-control" rows="2" maxlength="500"></textarea>
+                        </div>
+                        <div class="form-check">
+                            <input id="catActive" type="checkbox" class="form-check-input" checked>
+                            <label class="form-check-label small" for="catActive">Active</label>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Create Category</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Approval Rule Modal -->
+        <div class="modal fade" id="ruleModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-lg">
+                <form id="ruleForm" class="modal-content needs-validation" novalidate>
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="ruleModalTitle">Approval Rule</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="ruleModalAlert" class="alert alert-danger d-none"></div>
+                        <input type="hidden" id="ruleId">
+                        <div class="row g-3">
+                            <div class="col-md-8">
+                                <label class="form-label small">Rule Name <span class="text-danger">*</span></label>
+                                <input id="ruleName" type="text" class="form-control" maxlength="150" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small">Level Order <span class="text-danger">*</span></label>
+                                <input id="ruleLevel" type="number" min="1" class="form-control" value="1" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small">Department Scope</label>
+                                <select id="ruleDeptId" class="form-select">
+                                    <option value="">All Departments</option>
+                                    <option th:each="d : ${allDepartments}" th:value="${d.id}" th:text="${d.name + ' (' + d.code + ')'}">Dept</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small">Category Scope</label>
+                                <select id="ruleCatId" class="form-select">
+                                    <option value="">All Categories</option>
+                                    <option th:each="c : ${allCategories}" th:value="${c.id}" th:text="${c.name + ' (' + c.code + ')'}">Cat</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small">Minimum Amount <span class="text-danger">*</span></label>
+                                <input id="ruleMin" type="number" step="0.01" min="0" class="form-control" value="0.00" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small">Maximum Amount (blank = unbounded)</label>
+                                <input id="ruleMax" type="number" step="0.01" min="0" class="form-control">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small">Approver Role <span class="text-danger">*</span></label>
+                                <select id="ruleRole" class="form-select" required>
+                                    <option th:each="r : ${roles}" th:value="${r}" th:text="${r}">APPROVER</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small">Escalation Role</label>
+                                <select id="ruleEscRole" class="form-select">
+                                    <option value="">None</option>
+                                    <option th:each="r : ${roles}" th:value="${r}" th:text="${r}">PROCUREMENT_MANAGER</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small">SLA (Hours) <span class="text-danger">*</span></label>
+                                <input id="ruleSla" type="number" min="1" class="form-control" value="24" required>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check">
+                                    <input id="ruleActive" type="checkbox" class="form-check-input" checked>
+                                    <label class="form-check-label small" for="ruleActive">Active</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Save Rule</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                const activeUser = () => document.getElementById('demoUserSelect')?.value || 'admin';
+                const pageAlert = document.getElementById('masterDataAlert');
+                let currentTab = document.getElementById('activeTabField')?.value || 'departments';
+
+                document.querySelectorAll('#masterDataTabs button[data-tab-name]').forEach(tabBtn => {
+                    tabBtn.addEventListener('shown.bs.tab', () => {
+                        currentTab = tabBtn.getAttribute('data-tab-name');
+                        document.getElementById('activeTabField').value = currentTab;
+                    });
+                });
+
+                function reloadTab(tabName) {
+                    window.location.href = `/ui/master-data?tab=${encodeURIComponent(tabName)}`;
+                }
+
+                function showAlert(el, msg) {
+                    el.className = 'alert alert-danger';
+                    el.textContent = msg;
+                }
+
+                async function apiCall(url, method, body) {
+                    const options = { method, headers: { 'X-User': activeUser() } };
+                    if (body !== undefined) {
+                        options.headers['Content-Type'] = 'application/json';
+                        options.body = JSON.stringify(body);
+                    }
+                    const res = await fetch(url, options);
+                    const data = await res.json();
+                    if (!res.ok) {
+                        const fieldMsg = Array.isArray(data.fieldErrors) && data.fieldErrors.length > 0
+                            ? ' (' + data.fieldErrors.map(e => `${e.field}: ${e.message}`).join('; ') + ')'
+                            : '';
+                        throw new Error((data.message || 'Operation failed') + fieldMsg);
+                    }
+                    return data;
+                }
+
+                // ---- Department Modal ----
+                const deptModal = new bootstrap.Modal(document.getElementById('deptModal'));
+                const deptAlert = document.getElementById('deptModalAlert');
+                const deptForm = document.getElementById('deptForm');
+
+                document.getElementById('newDeptBtn')?.addEventListener('click', () => {
+                    document.getElementById('deptModalTitle').textContent = 'Create Department';
+                    document.getElementById('deptId').value = '';
+                    deptForm.reset();
+                    document.getElementById('deptActive').checked = true;
+                    deptAlert.className = 'alert alert-danger d-none';
+                    deptForm.classList.remove('was-validated');
+                    deptModal.show();
+                });
+
+                document.querySelectorAll('.js-edit-dept').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        document.getElementById('deptModalTitle').textContent = 'Edit Department';
+                        document.getElementById('deptId').value = btn.dataset.id;
+                        document.getElementById('deptCode').value = btn.dataset.code;
+                        document.getElementById('deptName').value = btn.dataset.name;
+                        document.getElementById('deptCostCenter').value = btn.dataset.costCenter;
+                        document.getElementById('deptBudget').value = btn.dataset.budget;
+                        document.getElementById('deptActive').checked = btn.dataset.active === 'true';
+                        deptAlert.className = 'alert alert-danger d-none';
+                        deptForm.classList.remove('was-validated');
+                        deptModal.show();
+                    });
+                });
+
+                deptForm?.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    if (!deptForm.checkValidity()) {
+                        deptForm.classList.add('was-validated');
+                        return;
+                    }
+                    const id = document.getElementById('deptId').value;
+                    const payload = {
+                        code: document.getElementById('deptCode').value.trim().toUpperCase(),
+                        name: document.getElementById('deptName').value.trim(),
+                        costCenter: document.getElementById('deptCostCenter').value.trim().toUpperCase(),
+                        annualBudget: Number(document.getElementById('deptBudget').value),
+                        active: document.getElementById('deptActive').checked
+                    };
+                    try {
+                        await apiCall(id ? `/api/v1/departments/${id}` : '/api/v1/departments', id ? 'PUT' : 'POST', payload);
+                        reloadTab('departments');
+                    } catch (err) {
+                        showAlert(deptAlert, err.message);
+                    }
+                });
+
+                // ---- Category Modal & Toggle ----
+                const catModal = new bootstrap.Modal(document.getElementById('catModal'));
+                const catAlert = document.getElementById('catModalAlert');
+                const catForm = document.getElementById('catForm');
+
+                document.getElementById('newCatBtn')?.addEventListener('click', () => {
+                    catForm.reset();
+                    document.getElementById('catActive').checked = true;
+                    catAlert.className = 'alert alert-danger d-none';
+                    catForm.classList.remove('was-validated');
+                    catModal.show();
+                });
+
+                catForm?.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    if (!catForm.checkValidity()) {
+                        catForm.classList.add('was-validated');
+                        return;
+                    }
+                    const parentVal = document.getElementById('catParentId').value;
+                    const payload = {
+                        code: document.getElementById('catCode').value.trim().toUpperCase(),
+                        name: document.getElementById('catName').value.trim(),
+                        description: document.getElementById('catDesc').value.trim() || null,
+                        parentCategoryId: parentVal ? Number(parentVal) : null,
+                        active: document.getElementById('catActive').checked
+                    };
+                    try {
+                        await apiCall('/api/v1/categories', 'POST', payload);
+                        reloadTab('categories');
+                    } catch (err) {
+                        showAlert(catAlert, err.message);
+                    }
+                });
+
+                document.querySelectorAll('.js-toggle-cat').forEach(btn => {
+                    btn.addEventListener('click', async () => {
+                        try {
+                            await apiCall(`/api/v1/categories/${btn.dataset.id}/active?active=${btn.dataset.active}`, 'PATCH');
+                            reloadTab('categories');
+                        } catch (err) {
+                            showAlert(pageAlert, err.message);
+                        }
+                    });
+                });
+
+                // ---- Approval Rule Modal & Toggle ----
+                const ruleModal = new bootstrap.Modal(document.getElementById('ruleModal'));
+                const ruleAlert = document.getElementById('ruleModalAlert');
+                const ruleForm = document.getElementById('ruleForm');
+
+                document.getElementById('newRuleBtn')?.addEventListener('click', () => {
+                    document.getElementById('ruleModalTitle').textContent = 'Create Approval Rule';
+                    document.getElementById('ruleId').value = '';
+                    ruleForm.reset();
+                    document.getElementById('ruleLevel').value = '1';
+                    document.getElementById('ruleMin').value = '0.00';
+                    document.getElementById('ruleSla').value = '24';
+                    document.getElementById('ruleActive').checked = true;
+                    ruleAlert.className = 'alert alert-danger d-none';
+                    ruleForm.classList.remove('was-validated');
+                    ruleModal.show();
+                });
+
+                document.querySelectorAll('.js-edit-rule').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        document.getElementById('ruleModalTitle').textContent = 'Edit Approval Rule';
+                        document.getElementById('ruleId').value = btn.dataset.id;
+                        document.getElementById('ruleName').value = btn.dataset.name;
+                        document.getElementById('ruleDeptId').value = btn.dataset.deptId || '';
+                        document.getElementById('ruleCatId').value = btn.dataset.catId || '';
+                        document.getElementById('ruleMin').value = btn.dataset.min;
+                        document.getElementById('ruleMax').value = btn.dataset.max || '';
+                        document.getElementById('ruleLevel').value = btn.dataset.level;
+                        document.getElementById('ruleRole').value = btn.dataset.role;
+                        document.getElementById('ruleEscRole').value = btn.dataset.escRole || '';
+                        document.getElementById('ruleSla').value = btn.dataset.sla;
+                        document.getElementById('ruleActive').checked = btn.dataset.active === 'true';
+                        ruleAlert.className = 'alert alert-danger d-none';
+                        ruleForm.classList.remove('was-validated');
+                        ruleModal.show();
+                    });
+                });
+
+                ruleForm?.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    if (!ruleForm.checkValidity()) {
+                        ruleForm.classList.add('was-validated');
+                        return;
+                    }
+                    const minVal = Number(document.getElementById('ruleMin').value);
+                    const maxRaw = document.getElementById('ruleMax').value;
+                    const maxVal = maxRaw !== '' ? Number(maxRaw) : null;
+                    if (maxVal !== null && maxVal < minVal) {
+                        showAlert(ruleAlert, 'Maximum amount must be greater than or equal to minimum amount.');
+                        return;
+                    }
+
+                    const id = document.getElementById('ruleId').value;
+                    const deptVal = document.getElementById('ruleDeptId').value;
+                    const catVal = document.getElementById('ruleCatId').value;
+                    const escVal = document.getElementById('ruleEscRole').value;
+                    const payload = {
+                        name: document.getElementById('ruleName').value.trim(),
+                        departmentId: deptVal ? Number(deptVal) : null,
+                        categoryId: catVal ? Number(catVal) : null,
+                        minAmount: minVal,
+                        maxAmount: maxVal,
+                        levelOrder: Number(document.getElementById('ruleLevel').value),
+                        approverRole: document.getElementById('ruleRole').value,
+                        escalationRole: escVal || null,
+                        slaHours: Number(document.getElementById('ruleSla').value),
+                        active: document.getElementById('ruleActive').checked
+                    };
+                    try {
+                        await apiCall(id ? `/api/v1/approval-rules/${id}` : '/api/v1/approval-rules', id ? 'PUT' : 'POST', payload);
+                        reloadTab('rules');
+                    } catch (err) {
+                        showAlert(ruleAlert, err.message);
+                    }
+                });
+
+                document.querySelectorAll('.js-toggle-rule').forEach(btn => {
+                    btn.addEventListener('click', async () => {
+                        try {
+                            await apiCall(`/api/v1/approval-rules/${btn.dataset.id}/active?active=${btn.dataset.active}`, 'PATCH');
+                            reloadTab('rules');
+                        } catch (err) {
+                            showAlert(pageAlert, err.message);
+                        }
+                    });
+                });
+            });
+        </script>
+    </section>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
