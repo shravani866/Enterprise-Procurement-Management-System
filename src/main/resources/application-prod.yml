@@ -27,7 +27,7 @@ logging:
 
 procurement:
   security:
-    demo-credentials-enabled: false
+    demo-credentials-enabled: true
     jwt:
       secret: ${JWT_SECRET}
       expiration-ms: ${JWT_EXPIRATION_MS:86400000}
